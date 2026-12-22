@@ -1,10 +1,1519 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flowers Garden</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slow-Motion Flower Garden</title>
+  <style>
+    :root {
+      /* Atmospheric dusk palette */
+      --bg-top: #0b1116;
+      --bg-mid: #14221f;
+      --bg-horizon: #1f2a22;
+      --bg-glow: rgba(212, 62, 96, 0.16);
+
+      /* Foliage */
+      --stem-dark: #193822;
+      --stem-mid: #2f633c;
+      --stem-light: #4f8e5b;
+
+      --ivory: #f6f0e8;
+      --muted: rgba(246, 240, 232, 0.7);
+      --gold: #dfc084;
+      --glass-bg: rgba(13, 21, 19, 0.74);
+      --glass-border: rgba(223, 192, 132, 0.24);
+
+      /* Speed scale */
+      --speed: 1;
+      --ease-organic: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-petal: cubic-bezier(0.25, 0.9, 0.3, 1.06);
+      --ease-stem: cubic-bezier(0.37, 0, 0.25, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-top);
+      color: var(--ivory);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.35rem 1.25rem 1.75rem;
+      overflow: hidden;
+      background:
+        radial-gradient(62% 46% at 50% 48%, rgba(190, 62, 92, 0.12) 0%, transparent 72%),
+        radial-gradient(38% 32% at 50% 24%, rgba(236, 224, 194, 0.08) 0%, transparent 70%),
+        radial-gradient(95% 65% at 50% 96%, #1a1e18 0%, transparent 62%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 62%, #0a100e 100%);
+      transition: background 2.2s ease;
+    }
+
+    .stage.is-blooming,
+    .stage.is-complete {
+      background:
+        radial-gradient(56% 44% at 50% 44%, rgba(214, 62, 96, 0.2) 0%, transparent 70%),
+        radial-gradient(36% 32% at 22% 56%, rgba(145, 118, 214, 0.16) 0%, transparent 72%),
+        radial-gradient(36% 32% at 78% 56%, rgba(242, 162, 92, 0.16) 0%, transparent 72%),
+        radial-gradient(32% 28% at 50% 22%, rgba(245, 228, 186, 0.12) 0%, transparent 70%),
+        radial-gradient(95% 65% at 50% 96%, #1a1e18 0%, transparent 62%),
+        linear-gradient(180deg, #0c141c 0%, #172722 60%, #09100e 100%);
+    }
+
+    /* Stars & moonlight glow */
+    .sky-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: #f8f2e4;
+      opacity: 0.25;
+      animation: twinkle 4.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.18; transform: scale(0.9); }
+      100% { opacity: 0.72; transform: scale(1.15); }
+    }
+
+    .moon {
+      position: absolute;
+      top: 7%;
+      right: 12%;
+      width: clamp(44px, 7vw, 72px);
+      height: clamp(44px, 7vw, 72px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff9ea 0%, #ead8b0 62%, rgba(226, 200, 146, 0.15) 100%);
+      box-shadow: 0 0 42px rgba(245, 224, 174, 0.28), 0 0 90px rgba(245, 224, 174, 0.12);
+      opacity: 0.72;
+      transition: opacity 2s ease, transform 2.5s ease;
+    }
+
+    .stage.is-blooming .moon,
+    .stage.is-complete .moon {
+      opacity: 0.92;
+      transform: translateY(-4px);
+    }
+
+    /* Floating fireflies & pollen */
+    .particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 3;
+    }
+
+    .particle {
+      position: absolute;
+      bottom: 8%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 238, 186, 0.95) 0%, rgba(223, 192, 132, 0.28) 58%, transparent 100%);
+      box-shadow: 0 0 10px rgba(255, 226, 152, 0.55);
+      opacity: 0;
+      animation: floatUp linear infinite;
+    }
+
+    .stage.is-blooming .particle,
+    .stage.is-complete .particle {
+      animation-play-state: running;
+    }
+
+    .stage:not(.is-blooming):not(.is-complete) .particle {
+      opacity: 0 !important;
+      animation-play-state: paused;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 0, 0) scale(0.5);
+      }
+      18% {
+        opacity: var(--p-opacity, 0.6);
+      }
+      76% {
+        opacity: var(--p-opacity, 0.5);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--p-drift, 32px), -68vh, 0) scale(1.1);
+      }
+    }
+
+    /* Header */
+    .header {
+      position: relative;
+      z-index: 4;
+      text-align: center;
+      max-width: 580px;
+      margin-top: 0.15rem;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.68rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 0.35rem;
+      opacity: 0.92;
+    }
+
+    h1 {
+      font-family: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      font-weight: 400;
+      font-size: clamp(1.7rem, 4.2vw, 2.7rem);
+      letter-spacing: 0.02em;
+      line-height: 1.12;
+      color: var(--ivory);
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .subtitle {
+      margin-top: 0.35rem;
+      font-size: clamp(0.84rem, 1.8vw, 0.96rem);
+      color: var(--muted);
+      line-height: 1.48;
+    }
+
+    /* Full-width garden viewport */
+    .garden-viewport {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 980px;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      min-height: 330px;
+      max-height: 590px;
+      margin: 0.25rem 0 0.6rem;
+    }
+
+    .garden-svg {
+      width: 100%;
+      height: auto;
+      max-height: 560px;
+      overflow: visible;
+      display: block;
+      filter: drop-shadow(0 20px 36px rgba(0, 0, 0, 0.55));
+    }
+
+    /* Seed glow along meadow */
+    .seed-glow {
+      opacity: 0.4;
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: opacity calc(1.5s / var(--speed)) ease, transform calc(1.5s / var(--speed)) ease;
+    }
+
+    .stage.is-blooming .seed-glow,
+    .stage.is-complete .seed-glow {
+      opacity: 0.92;
+      transform: scale(1.2);
+    }
+
+    .seed-dot {
+      opacity: 0.92;
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: opacity calc(1.2s / var(--speed)) ease calc(0.4s / var(--speed)),
+                  transform calc(1.2s / var(--speed)) ease;
+    }
+
+    .stage.is-blooming .seed-dot,
+    .stage.is-complete .seed-dot {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+
+    /* Swaying assemblies after full bloom */
+    .plant-sway {
+      transform-origin: var(--sway-x, 500px) var(--sway-y, 480px);
+    }
+
+    .stage.is-complete .plant-sway {
+      animation: gentleSway var(--sway-dur, 7.6s) ease-in-out infinite var(--sway-delay, 0s);
+    }
+
+    @keyframes gentleSway {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(var(--sway-deg, 1.8deg)); }
+    }
+
+    /* 1. Stems drawing upward from zero */
+    .stem-path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-dasharray: var(--len, 380);
+      stroke-dashoffset: var(--len, 380);
+      opacity: 0;
+      transition:
+        stroke-dashoffset calc(var(--stem-dur, 3.8s) / var(--speed)) var(--ease-stem) calc(var(--stem-delay, 0s) / var(--speed)),
+        opacity 0.45s ease calc(var(--stem-delay, 0s) / var(--speed));
+    }
+
+    .stage.is-blooming .stem-path,
+    .stage.is-complete .stem-path {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+
+    .stem-highlight {
+      fill: none;
+      stroke: rgba(155, 218, 160, 0.32);
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-dasharray: var(--len, 380);
+      stroke-dashoffset: var(--len, 380);
+      opacity: 0;
+      transition:
+        stroke-dashoffset calc(var(--stem-dur, 3.8s) / var(--speed)) var(--ease-stem) calc((var(--stem-delay, 0s) + 0.2s) / var(--speed)),
+        opacity 0.6s ease calc((var(--stem-delay, 0s) + 0.2s) / var(--speed));
+    }
+
+    .stage.is-blooming .stem-highlight,
+    .stage.is-complete .stem-highlight {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+
+    /* 2. Grass blades sprouting */
+    .grass-blade {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      transform: scaleY(0.02) rotate(var(--g-start, 0deg));
+      transition:
+        transform calc(var(--g-dur, 2.2s) / var(--speed)) var(--ease-organic) calc(var(--delay, 0.3s) / var(--speed)),
+        opacity 0.8s ease calc(var(--delay, 0.3s) / var(--speed));
+    }
+
+    .stage.is-blooming .grass-blade,
+    .stage.is-complete .grass-blade {
+      opacity: 1;
+      transform: scaleY(1) rotate(0deg);
+    }
+
+    /* 3. Thorns & leaves */
+    .thorn {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0);
+      transition:
+        transform calc(0.85s / var(--speed)) var(--ease-organic) calc(var(--delay, 2s) / var(--speed)),
+        opacity 0.55s ease calc(var(--delay, 2s) / var(--speed));
+    }
+
+    .stage.is-blooming .thorn,
+    .stage.is-complete .thorn {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .leaf-group {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: var(--origin, 0% 50%);
+      transform: scale(0.05) rotate(var(--start-rot, -26deg));
+      transition:
+        transform calc(2.2s / var(--speed)) var(--ease-organic) calc(var(--delay, 1.8s) / var(--speed)),
+        opacity calc(1.0s / var(--speed)) ease calc(var(--delay, 1.8s) / var(--speed));
+    }
+
+    .stage.is-blooming .leaf-group,
+    .stage.is-complete .leaf-group {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+
+    /* 4. Sepals / calyx */
+    .sepal {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: 50% 95%;
+      transform: scaleY(0.1) rotate(var(--s-start, 0deg));
+      transition:
+        transform calc(2.0s / var(--speed)) var(--ease-organic) calc(var(--delay, 3.8s) / var(--speed)),
+        opacity 0.85s ease calc(var(--delay, 3.8s) / var(--speed));
+    }
+
+    .stage.is-blooming .sepal,
+    .stage.is-complete .sepal {
+      opacity: 1;
+      transform: scaleY(1) rotate(0deg);
+    }
+
+    /* 5. Flower heads & concentric petals */
+    .flower-head {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: 50% 85%;
+      transform: scale(0);
+      transition:
+        transform calc(2.2s / var(--speed)) var(--ease-organic) calc(var(--head-delay, 3.6s) / var(--speed)),
+        opacity calc(1.0s / var(--speed)) ease calc(var(--head-delay, 3.6s) / var(--speed));
+    }
+
+    .stage.is-blooming .flower-head,
+    .stage.is-complete .flower-head {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .petal {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: var(--p-origin, 50% 90%);
+      transform: scale(var(--p-start-scale, 0.2)) rotate(var(--p-start-rot, 0deg)) translateY(5px);
+      transition:
+        transform calc(var(--p-dur, 2.6s) / var(--speed)) var(--ease-petal) calc(var(--p-delay, 4.4s) / var(--speed)),
+        opacity calc(1.0s / var(--speed)) ease calc(var(--p-delay, 4.4s) / var(--speed));
+    }
+
+    .stage.is-blooming .petal,
+    .stage.is-complete .petal {
+      opacity: 1;
+      transform: scale(1) rotate(var(--p-end-rot, 0deg)) translateY(0);
+    }
+
+    /* Lavender floret buds popping sequentially upward */
+    .floret {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.05);
+      transition:
+        transform calc(1.4s / var(--speed)) var(--ease-petal) calc(var(--delay, 3.4s) / var(--speed)),
+        opacity calc(0.8s / var(--speed)) ease calc(var(--delay, 3.4s) / var(--speed));
+    }
+
+    .stage.is-blooming .floret,
+    .stage.is-complete .floret {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Dewdrop shimmer */
+    .dewdrop {
+      opacity: 0;
+      transition: opacity calc(1.4s / var(--speed)) ease calc(var(--delay, 8.2s) / var(--speed));
+    }
+
+    .stage.is-blooming .dewdrop,
+    .stage.is-complete .dewdrop {
+      opacity: 0.92;
+    }
+
+    .stage.is-complete .dewdrop {
+      animation: dewShimmer 4.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes dewShimmer {
+      0% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    /* Controls panel */
+    .controls {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 580px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 0.95rem 1.25rem 1.05rem;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .controls-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid rgba(255, 178, 196, 0.42);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      padding: 0.7rem 1.45rem;
+      border-radius: 999px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fff7f8;
+      background: linear-gradient(135deg, #bd1f46 0%, #7d0d29 100%);
+      box-shadow: 0 8px 24px rgba(189, 31, 70, 0.42), inset 0 1px 0 rgba(255, 224, 232, 0.36);
+      transition: transform 0.22s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(218, 42, 82, 0.55), inset 0 1px 0 rgba(255, 224, 232, 0.45);
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible,
+    .speed-btn:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    .btn-icon {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .secondary-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-left: auto;
+    }
+
+    .speed-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 0.2rem;
+      gap: 0.15rem;
+    }
+
+    .speed-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.34rem 0.62rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .speed-btn:hover {
+      color: var(--ivory);
+    }
+
+    .speed-btn[aria-pressed="true"] {
+      background: rgba(223, 192, 132, 0.22);
+      color: var(--gold);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ivory);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.48rem 0.9rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .progress-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .phase-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: var(--ivory);
+      font-weight: 500;
+    }
+
+    .phase-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(223, 192, 132, 0.45);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .stage.is-blooming .phase-dot {
+      background: #ff6b8f;
+      box-shadow: 0 0 10px #ff6b8f;
+    }
+
+    .stage.is-complete .phase-dot {
+      background: var(--gold);
+      box-shadow: 0 0 10px rgba(223, 192, 132, 0.8);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3e7a4a 0%, #8e6fd8 34%, #d6355e 70%, #f5b378 100%);
+      transition: width 0.14s linear;
+    }
+
+    @media (max-width: 560px) {
+      .stage {
+        padding: 1rem 0.85rem 1.3rem;
+      }
+
+      .controls {
+        padding: 0.88rem 1rem 0.95rem;
+      }
+
+      .controls-top {
+        justify-content: center;
+      }
+
+      .btn-primary {
+        width: 100%;
+      }
+
+      .secondary-actions {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage,
+      .stem-path,
+      .stem-highlight,
+      .grass-blade,
+      .thorn,
+      .leaf-group,
+      .sepal,
+      .flower-head,
+      .petal,
+      .floret,
+      .seed-dot,
+      .seed-glow,
+      .dewdrop {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+      }
+
+      .plant-sway,
+      .particle,
+      .star,
+      .dewdrop {
+        animation: none !important;
+      }
+    }
+  </style>
 </head>
 <body>
+  <main class="stage" id="stage">
+    <div class="sky-layer" id="skyLayer" aria-hidden="true">
+      <div class="moon"></div>
+    </div>
+    <div class="particles" id="particles" aria-hidden="true"></div>
+
+    <header class="header">
+      <span class="eyebrow">Nocturne Meadow</span>
+      <h1>Slow-Motion Flower Garden</h1>
+      <p class="subtitle">Click below to grow roses, tulips, lavender spires, daisies, and poppies from dormant soil.</p>
+    </header>
+
+    <section class="garden-viewport" aria-label="Animated flower garden illustration">
+      <svg
+        class="garden-svg"
+        id="gardenSvg"
+        viewBox="0 0 1000 500"
+        role="img"
+        aria-label="A lush garden of crimson roses, golden tulips, lavender spires, daisies, and poppies growing in slow motion"
+      >
+        <defs>
+          <!-- Rolling hills / earth -->
+          <linearGradient id="hillBackGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#192a1e" />
+            <stop offset="100%" stop-color="#0d1711" />
+          </linearGradient>
+
+          <linearGradient id="hillFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#2b2019" />
+            <stop offset="55%" stop-color="#1b1410" />
+            <stop offset="100%" stop-color="#0d0a08" />
+          </linearGradient>
+
+          <radialGradient id="seedGlowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#f2c48a" stop-opacity="0.65" />
+            <stop offset="48%" stop-color="#cf3c62" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#cf3c62" stop-opacity="0" />
+          </radialGradient>
+
+          <!-- Stems & leaves -->
+          <linearGradient id="stemGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#17351f" />
+            <stop offset="50%" stop-color="#2f633b" />
+            <stop offset="100%" stop-color="#4d8f58" />
+          </linearGradient>
+
+          <linearGradient id="leafGradLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#52945d" />
+            <stop offset="58%" stop-color="#2a5d35" />
+            <stop offset="100%" stop-color="#15321c" />
+          </linearGradient>
+
+          <linearGradient id="leafGradRight" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#549860" />
+            <stop offset="58%" stop-color="#2b5d36" />
+            <stop offset="100%" stop-color="#14301b" />
+          </linearGradient>
+
+          <linearGradient id="sepalGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#1d4226" />
+            <stop offset="68%" stop-color="#3c7747" />
+            <stop offset="100%" stop-color="#62a86a" />
+          </linearGradient>
+
+          <linearGradient id="grassGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#132b1a" />
+            <stop offset="55%" stop-color="#285a35" />
+            <stop offset="100%" stop-color="#56945d" />
+          </linearGradient>
+
+          <!-- Crimson Rose gradients -->
+          <radialGradient id="petalOuterGrad" cx="50%" cy="22%" r="82%">
+            <stop offset="0%" stop-color="#ff92ac" />
+            <stop offset="16%" stop-color="#dc2d57" />
+            <stop offset="60%" stop-color="#9e1234" />
+            <stop offset="100%" stop-color="#55061b" />
+          </radialGradient>
+
+          <radialGradient id="petalMidGrad" cx="50%" cy="18%" r="80%">
+            <stop offset="0%" stop-color="#ff7a99" />
+            <stop offset="22%" stop-color="#cc244b" />
+            <stop offset="66%" stop-color="#870d2b" />
+            <stop offset="100%" stop-color="#470415" />
+          </radialGradient>
+
+          <radialGradient id="petalInnerGrad" cx="50%" cy="28%" r="76%">
+            <stop offset="0%" stop-color="#ff6086" />
+            <stop offset="30%" stop-color="#aa1539" />
+            <stop offset="76%" stop-color="#61071e" />
+            <stop offset="100%" stop-color="#36020e" />
+          </radialGradient>
+
+          <radialGradient id="petalCoreGrad" cx="50%" cy="38%" r="70%">
+            <stop offset="0%" stop-color="#e3365e" />
+            <stop offset="50%" stop-color="#7c0a26" />
+            <stop offset="100%" stop-color="#30020d" />
+          </radialGradient>
+
+          <radialGradient id="roseHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e6436a" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#e6436a" stop-opacity="0" />
+          </radialGradient>
+
+          <!-- Peach/Gold Tulip gradients -->
+          <linearGradient id="tulipGoldGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#b83b32" />
+            <stop offset="48%" stop-color="#ec7d49" />
+            <stop offset="100%" stop-color="#ffd27d" />
+          </linearGradient>
+
+          <linearGradient id="tulipCoralGrad" x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stop-color="#8c233a" />
+            <stop offset="52%" stop-color="#de5367" />
+            <stop offset="100%" stop-color="#ffb899" />
+          </linearGradient>
+
+          <!-- Poppy / Blush gradients -->
+          <radialGradient id="poppyGrad" cx="50%" cy="78%" r="82%">
+            <stop offset="0%" stop-color="#401022" />
+            <stop offset="28%" stop-color="#cf3c62" />
+            <stop offset="76%" stop-color="#f28499" />
+            <stop offset="100%" stop-color="#ffd1dc" />
+          </radialGradient>
+
+          <radialGradient id="lavenderGrad" cx="35%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#e0ceff" />
+            <stop offset="50%" stop-color="#9876e3" />
+            <stop offset="100%" stop-color="#4b2f8f" />
+          </radialGradient>
+
+          <radialGradient id="daisyCenterGrad" cx="42%" cy="38%" r="65%">
+            <stop offset="0%" stop-color="#ffe885" />
+            <stop offset="58%" stop-color="#e6a128" />
+            <stop offset="100%" stop-color="#9c5e0e" />
+          </radialGradient>
+
+          <filter id="petalShadow" x="-25%" y="-25%" width="150%" height="150%">
+            <feDropShadow dx="0" dy="3" stdDeviation="2.8" flood-color="#140308" flood-opacity="0.58" />
+          </filter>
+        </defs>
+
+        <!-- Distant mossy hill behind flowers -->
+        <path d="M-20,500 L-20,455 Q210,418 500,432 Q790,414 1020,452 L1020,500 Z" fill="url(#hillBackGrad)" />
+
+        <!-- Back layer: Lavender spires & back grass -->
+        <g id="backLayer"></g>
+
+        <!-- Seed glows along the meadow bed -->
+        <g id="seedGlowLayer">
+          <ellipse class="seed-glow" cx="500" cy="472" rx="180" ry="26" fill="url(#seedGlowGrad)" />
+          <ellipse class="seed-glow" cx="220" cy="476" rx="120" ry="22" fill="url(#seedGlowGrad)" />
+          <ellipse class="seed-glow" cx="780" cy="476" rx="120" ry="22" fill="url(#seedGlowGrad)" />
+        </g>
+
+        <!-- Mid layer: Tulips, poppies & daisies -->
+        <g id="midLayer"></g>
+
+        <!-- Hero foreground layer: Three lush crimson roses -->
+        <g id="heroLayer"></g>
+
+        <!-- Foreground rolling earth & sprouting grass -->
+        <g id="groundLayer">
+          <path d="M-20,502 L-20,474 Q190,446 370,462 Q510,450 660,462 Q840,444 1020,472 L1020,502 Z" fill="url(#hillFrontGrad)" />
+          <g id="grassLayer"></g>
+          <!-- Resting golden seeds before growth -->
+          <ellipse class="seed-dot" cx="500" cy="466" rx="5.5" ry="3.4" fill="#dfc084" />
+          <ellipse class="seed-dot" cx="355" cy="468" rx="4.2" ry="2.6" fill="#dfc084" />
+          <ellipse class="seed-dot" cx="645" cy="468" rx="4.2" ry="2.6" fill="#dfc084" />
+          <ellipse class="seed-dot" cx="195" cy="472" rx="3.8" ry="2.4" fill="#c7a96c" />
+          <ellipse class="seed-dot" cx="805" cy="472" rx="3.8" ry="2.4" fill="#c7a96c" />
+        </g>
+      </svg>
+    </section>
+
+    <section class="controls" aria-label="Garden animation controls">
+      <div class="controls-top">
+        <button class="btn-primary" id="bloomBtn" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22V11" />
+            <path d="M12 11c0-4 3-7 7-7 0 4-3 7-7 7z" />
+            <path d="M12 11c0-4-3-7-7-7 0 4 3 7 7 7z" />
+            <path d="M12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          </svg>
+          <span id="bloomBtnLabel">Grow Garden</span>
+        </button>
+
+        <div class="secondary-actions">
+          <div class="speed-group" role="group" aria-label="Animation speed">
+            <button class="speed-btn" type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+            <button class="speed-btn" type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button class="speed-btn" type="button" data-speed="2" aria-pressed="false">2×</button>
+          </div>
+          <button class="btn-secondary" id="resetBtn" type="button" disabled>Reset</button>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-meta">
+          <span class="phase-label">
+            <span class="phase-dot" aria-hidden="true"></span>
+            <span id="phaseText">Dormant meadow — ready to grow</span>
+          </span>
+          <span id="percentText">0%</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const TOTAL_DURATION_MS = 10800;
+
+      const stage = document.getElementById("stage");
+      const skyLayer = document.getElementById("skyLayer");
+      const particlesEl = document.getElementById("particles");
+      const backLayer = document.getElementById("backLayer");
+      const midLayer = document.getElementById("midLayer");
+      const heroLayer = document.getElementById("heroLayer");
+      const grassLayer = document.getElementById("grassLayer");
+
+      const bloomBtn = document.getElementById("bloomBtn");
+      const bloomBtnLabel = document.getElementById("bloomBtnLabel");
+      const resetBtn = document.getElementById("resetBtn");
+      const phaseText = document.getElementById("phaseText");
+      const percentText = document.getElementById("percentText");
+      const progressFill = document.getElementById("progressFill");
+      const progressBar = document.getElementById("progressBar");
+      const speedButtons = Array.from(document.querySelectorAll(".speed-btn"));
+
+      let currentSpeed = 1;
+      let animState = "idle";
+      let rafId = null;
+      let elapsedMs = 0;
+      let lastFrameTime = null;
+
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, String(v));
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function initSkyAndParticles() {
+        // Subtle night stars
+        for (let i = 0; i < 28; i++) {
+          const star = document.createElement("span");
+          star.className = "star";
+          const sz = 1.2 + Math.random() * 2.2;
+          star.style.width = `${sz}px`;
+          star.style.height = `${sz}px`;
+          star.style.left = `${4 + Math.random() * 92}%`;
+          star.style.top = `${4 + Math.random() * 44}%`;
+          star.style.animationDelay = `${Math.random() * 4}s`;
+          star.style.animationDuration = `${3.5 + Math.random() * 3.5}s`;
+          skyLayer.appendChild(star);
+        }
+
+        // Floating golden fireflies / pollen
+        for (let i = 0; i < 26; i++) {
+          const dot = document.createElement("span");
+          dot.className = "particle";
+          const size = 2 + Math.random() * 4.5;
+          dot.style.width = `${size}px`;
+          dot.style.height = `${size}px`;
+          dot.style.left = `${6 + Math.random() * 88}%`;
+          dot.style.animationDuration = `${7.5 + Math.random() * 8.5}s`;
+          dot.style.animationDelay = `${Math.random() * 6}s`;
+          dot.style.setProperty("--p-drift", `${(Math.random() - 0.5) * 110}px`);
+          dot.style.setProperty("--p-opacity", (0.28 + Math.random() * 0.5).toFixed(2));
+          particlesEl.appendChild(dot);
+        }
+      }
+
+      function addStem(parent, { d, width = 5.5, delay = 0.4, dur = 3.8, opacity = 1 }) {
+        const stem = el("path", {
+          d,
+          stroke: "url(#stemGrad)",
+          "stroke-width": width,
+          opacity,
+          class: "stem-path",
+          style: `--stem-delay:${delay}s; --stem-dur:${dur}s;`
+        }, parent);
+        const len = Math.ceil(stem.getTotalLength());
+        stem.style.setProperty("--len", len);
+
+        el("path", {
+          d,
+          class: "stem-highlight",
+          style: `--stem-delay:${delay}s; --stem-dur:${dur}s; --len:${len};`
+        }, parent);
+        return stem;
+      }
+
+      function addRoseLeaf(parent, { x, y, side, scale = 1, angle = 0, delay = 2.0 }) {
+        const dir = side === "left" ? -1 : 1;
+        const g = el("g", { transform: `translate(${x}, ${y}) rotate(${angle}) scale(${scale})` }, parent);
+        const inner = el("g", {
+          class: "leaf-group",
+          style: `--origin:${dir === -1 ? "100% 50%" : "0% 50%"}; --start-rot:${dir * 32}deg; --delay:${delay}s;`
+        }, g);
+
+        el("path", {
+          d: `M0,0 Q${dir * 12},${-6} ${dir * 20},${-10}`,
+          fill: "none",
+          stroke: "#2d5f39",
+          "stroke-width": 2.4,
+          "stroke-linecap": "round"
+        }, inner);
+
+        const fillId = side === "left" ? "url(#leafGradLeft)" : "url(#leafGradRight)";
+        const leafPath = dir === -1
+          ? "M-16,-8 C-34,-34 -68,-26 -78,-6 C-62,14 -30,18 -16,-8 Z"
+          : "M16,-8 C34,-34 68,-26 78,-6 C62,14 30,18 16,-8 Z";
+
+        el("path", {
+          d: leafPath,
+          fill: fillId,
+          stroke: "rgba(130, 195, 132, 0.28)",
+          "stroke-width": 0.8
+        }, inner);
+
+        el("path", {
+          d: dir === -1 ? "M-17,-8 Q-44,-10 -70,-6" : "M17,-8 Q44,-10 70,-6",
+          fill: "none",
+          stroke: "rgba(170, 224, 166, 0.34)",
+          "stroke-width": 1.0,
+          "stroke-linecap": "round"
+        }, inner);
+      }
+
+      // Tall narrow tulip leaf blade
+      function addLongBlade(parent, { x, y, side = 1, height = 130, delay = 1.6 }) {
+        const g = el("g", {
+          class: "leaf-group",
+          style: `--origin:50% 100%; --start-rot:${side * -18}deg; --delay:${delay}s;`
+        }, parent);
+        const curve = side * 38;
+        const tipX = x + side * 46;
+        const d = `M${x},${y} Q${x + curve * 0.6},${y - height * 0.55} ${tipX},${y - height} Q${x + curve * 1.15},${y - height * 0.45} ${x + side * 12},${y} Z`;
+        el("path", {
+          d,
+          fill: side === -1 ? "url(#leafGradLeft)" : "url(#leafGradRight)",
+          opacity: 0.92
+        }, g);
+      }
+
+      // Crimson layered rose head
+      function addRoseHead(parent, { cx, cy, scale = 1, baseDelay = 4.0, tilt = 0 }) {
+        const wrapper = el("g", { transform: `translate(${cx}, ${cy}) rotate(${tilt}) scale(${scale})` }, parent);
+        const head = el("g", {
+          class: "flower-head",
+          style: `--head-delay:${(baseDelay - 0.5).toFixed(2)}s;`
+        }, wrapper);
+
+        el("circle", { cx: 0, cy: -24, r: 66, fill: "url(#roseHalo)" }, head);
+
+        // Sepals
+        const sepals = [
+          { d: "M-4,4 C-22,2 -36,12 -44,24 C-28,22 -14,16 -2,10 Z", sStart: -22, delay: baseDelay - 0.4 },
+          { d: "M4,4 C22,2 36,12 44,24 C28,22 14,16 2,10 Z", sStart: 22, delay: baseDelay - 0.35 },
+          { d: "M-2,6 C-16,-6 -34,-2 -42,8 C-24,10 -10,12 0,10 Z", sStart: -15, delay: baseDelay - 0.25 },
+          { d: "M2,6 C16,-6 34,-2 42,8 C24,10 10,12 0,10 Z", sStart: 15, delay: baseDelay - 0.2 }
+        ];
+        sepals.forEach((s) => {
+          el("path", {
+            d: s.d,
+            fill: "url(#sepalGrad)",
+            class: "sepal",
+            style: `--s-start:${s.sStart}deg; --delay:${s.delay.toFixed(2)}s;`
+          }, head);
+        });
+
+        // Outer petals
+        const outer = [
+          { d: "M0,-4 C-24,-10 -58,-34 -56,-62 C-42,-78 -14,-74 0,-56 C14,-74 42,-78 56,-62 C58,-34 24,-10 0,-4 Z", sr: 0, er: 0, del: 2.05 },
+          { d: "M0,-2 C-28,-4 -68,-20 -70,-48 C-56,-68 -26,-64 -4,-44 C0,-22 0,-10 0,-2 Z", sr: 28, er: -8, del: 1.85 },
+          { d: "M0,-2 C28,-4 68,-20 70,-48 C56,-68 26,-64 4,-44 C0,-22 0,-10 0,-2 Z", sr: -28, er: 8, del: 1.9 },
+          { d: "M0,0 C-30,0 -62,-10 -66,-30 C-48,-52 -16,-48 4,-28 C6,-12 4,-4 0,0 Z", sr: 36, er: -6, del: 2.25 },
+          { d: "M0,0 C30,0 62,-10 66,-30 C48,-52 16,-48 -4,-28 C-6,-12 -4,-4 0,0 Z", sr: -36, er: 6, del: 2.3 }
+        ];
+        outer.forEach((p) => {
+          el("path", {
+            d: p.d,
+            fill: "url(#petalOuterGrad)",
+            stroke: "rgba(255, 198, 212, 0.24)",
+            "stroke-width": 0.9,
+            filter: "url(#petalShadow)",
+            class: "petal",
+            style: `--p-start-scale:0.22; --p-start-rot:${p.sr}deg; --p-end-rot:${p.er}deg; --p-delay:${(baseDelay + p.del).toFixed(2)}s; --p-dur:3.0s;`
+          }, head);
+        });
+
+        // Middle petals
+        const mid = [
+          { d: "M0,-4 C-22,-12 -44,-34 -38,-58 C-20,-70 4,-66 12,-46 C14,-24 8,-10 0,-4 Z", sr: 18, er: -4, del: 1.15 },
+          { d: "M0,-4 C22,-12 44,-34 38,-58 C20,-70 -4,-66 -12,-46 C-14,-24 -8,-10 0,-4 Z", sr: -18, er: 4, del: 1.2 },
+          { d: "M-4,2 C-26,-2 -44,-22 -36,-42 C-18,-54 10,-48 16,-24 C10,-6 4,2 -4,2 Z", sr: 24, er: -2, del: 1.48 },
+          { d: "M4,2 C26,-2 44,-22 36,-42 C18,-54 -10,-48 -16,-24 C-10,-6 -4,2 4,2 Z", sr: -24, er: 2, del: 1.52 }
+        ];
+        mid.forEach((p) => {
+          el("path", {
+            d: p.d,
+            fill: "url(#petalMidGrad)",
+            stroke: "rgba(255, 178, 196, 0.22)",
+            "stroke-width": 0.85,
+            filter: "url(#petalShadow)",
+            class: "petal",
+            style: `--p-start-scale:0.28; --p-start-rot:${p.sr}deg; --p-end-rot:${p.er}deg; --p-delay:${(baseDelay + p.del).toFixed(2)}s; --p-dur:2.5s;`
+          }, head);
+        });
+
+        // Inner coiled petals
+        el("path", {
+          d: "M0,-8 C-16,-14 -26,-32 -18,-50 C-6,-58 14,-52 18,-34 C14,-16 6,-10 0,-8 Z",
+          fill: "url(#petalInnerGrad)",
+          class: "petal",
+          style: `--p-start-scale:0.3; --p-start-rot:12deg; --p-end-rot:-3deg; --p-delay:${(baseDelay + 0.55).toFixed(2)}s; --p-dur:2.2s;`
+        }, head);
+        el("path", {
+          d: "M0,-8 C16,-14 26,-32 18,-50 C6,-58 -14,-52 -18,-34 C-14,-16 -6,-10 0,-8 Z",
+          fill: "url(#petalInnerGrad)",
+          class: "petal",
+          style: `--p-start-scale:0.3; --p-start-rot:-12deg; --p-end-rot:3deg; --p-delay:${(baseDelay + 0.65).toFixed(2)}s; --p-dur:2.2s;`
+        }, head);
+
+        // Spiral core
+        el("path", {
+          d: "M-8,-22 C-16,-34 -8,-48 4,-44 C16,-40 16,-24 2,-18 C-4,-15 -6,-18 -8,-22 Z",
+          fill: "url(#petalCoreGrad)",
+          stroke: "rgba(255, 150, 176, 0.28)",
+          "stroke-width": 0.85,
+          class: "petal",
+          style: `--p-start-scale:0.2; --p-start-rot:16deg; --p-end-rot:0deg; --p-delay:${(baseDelay + 0.2).toFixed(2)}s; --p-dur:1.9s;`
+        }, head);
+
+        // Front lip petal
+        el("path", {
+          d: "M-22,-10 C-18,-28 18,-28 22,-10 C18,2 -18,2 -22,-10 Z",
+          fill: "url(#petalOuterGrad)",
+          stroke: "rgba(255, 198, 212, 0.28)",
+          "stroke-width": 0.9,
+          class: "petal",
+          style: `--p-start-scale:0.25; --p-start-rot:0deg; --p-end-rot:0deg; --p-delay:${(baseDelay + 2.45).toFixed(2)}s; --p-dur:2.5s;`
+        }, head);
+
+        // Dewdrop highlight
+        el("circle", { cx: 28, cy: -26, r: 2.2, fill: "rgba(255, 240, 244, 0.88)", class: "dewdrop", style: `--delay:${(baseDelay + 4.3).toFixed(2)}s;` }, head);
+        el("circle", { cx: 27.3, cy: -26.7, r: 0.9, fill: "#fff", class: "dewdrop", style: `--delay:${(baseDelay + 4.35).toFixed(2)}s;` }, head);
+
+        // Receptacle
+        el("path", { d: "M-9,0 C-11,10 -5,18 0,20 C5,18 11,10 9,0 Z", fill: "#265331" }, head);
+      }
+
+      // Build Tulip
+      function addTulip({ layer, baseX, baseY, tipX, tipY, grad, delay = 0.5, scale = 1, tilt = 0 }) {
+        const g = el("g", {
+          class: "plant-sway",
+          style: `--sway-x:${baseX}px; --sway-y:${baseY}px; --sway-dur:${(6.8 + Math.random() * 2.4).toFixed(1)}s; --sway-deg:${(tilt >= 0 ? 1.9 : -1.9)}deg; --sway-delay:${(delay * 0.4).toFixed(1)}s;`
+        }, layer);
+
+        const ctrlX = (baseX + tipX) / 2 + (tilt * 1.4);
+        const ctrlY = (baseY + tipY) / 2;
+        addStem(g, { d: `M${baseX},${baseY} Q${ctrlX},${ctrlY} ${tipX},${tipY}`, width: 4.8, delay, dur: 3.3 });
+        addLongBlade(g, { x: baseX - 4, y: baseY, side: -1, height: 118 * scale, delay: delay + 1.0 });
+        addLongBlade(g, { x: baseX + 4, y: baseY, side: 1, height: 102 * scale, delay: delay + 1.25 });
+
+        const headWrap = el("g", { transform: `translate(${tipX}, ${tipY}) rotate(${tilt}) scale(${scale})` }, g);
+        const head = el("g", { class: "flower-head", style: `--head-delay:${(delay + 2.5).toFixed(2)}s;` }, headWrap);
+
+        // Cupped back petal
+        el("path", {
+          d: "M0,4 C-22,2 -28,-38 0,-64 C28,-38 22,2 0,4 Z",
+          fill: grad,
+          opacity: 0.92,
+          class: "petal",
+          style: `--p-start-scale:0.25; --p-start-rot:0deg; --p-delay:${(delay + 2.75).toFixed(2)}s; --p-dur:2.4s;`
+        }, head);
+        // Left curved petal
+        el("path", {
+          d: "M-2,6 C-34,4 -40,-34 -18,-56 C-4,-42 -2,-12 -2,6 Z",
+          fill: grad,
+          stroke: "rgba(255, 240, 200, 0.25)",
+          "stroke-width": 0.9,
+          filter: "url(#petalShadow)",
+          class: "petal",
+          style: `--p-start-scale:0.2; --p-start-rot:22deg; --p-end-rot:-6deg; --p-delay:${(delay + 3.05).toFixed(2)}s; --p-dur:2.6s;`
+        }, head);
+        // Right curved petal
+        el("path", {
+          d: "M2,6 C34,4 40,-34 18,-56 C4,-42 2,-12 2,6 Z",
+          fill: grad,
+          stroke: "rgba(255, 240, 200, 0.25)",
+          "stroke-width": 0.9,
+          filter: "url(#petalShadow)",
+          class: "petal",
+          style: `--p-start-scale:0.2; --p-start-rot:-22deg; --p-end-rot:6deg; --p-delay:${(delay + 3.1).toFixed(2)}s; --p-dur:2.6s;`
+        }, head);
+      }
+
+      // Build Lavender Spire
+      function addLavender({ layer, baseX, baseY, height = 250, lean = 0, delay = 0.2 }) {
+        const g = el("g", {
+          class: "plant-sway",
+          style: `--sway-x:${baseX}px; --sway-y:${baseY}px; --sway-dur:${(7.2 + Math.random() * 2.2).toFixed(1)}s; --sway-deg:${(lean >= 0 ? 2.2 : -2.2)}deg;`
+        }, layer);
+
+        const tipX = baseX + lean;
+        const tipY = baseY - height;
+        addStem(g, { d: `M${baseX},${baseY} Q${baseX + lean * 0.45},${baseY - height * 0.5} ${tipX},${tipY}`, width: 3.4, delay, dur: 3.4, opacity: 0.9 });
+
+        // Stacked florets growing upward
+        const florets = 8;
+        for (let i = 0; i < florets; i++) {
+          const t = 0.42 + (i / (florets - 1)) * 0.54;
+          const fx = baseX + lean * t + (i % 2 === 0 ? -5.5 : 5.5);
+          const fy = baseY - height * t;
+          const r = 6.5 - (i * 0.42);
+          el("ellipse", {
+            cx: fx,
+            cy: fy,
+            rx: r,
+            ry: r * 1.35,
+            transform: `rotate(${i % 2 === 0 ? -24 : 24} ${fx} ${fy})`,
+            fill: "url(#lavenderGrad)",
+            class: "floret",
+            style: `--delay:${(delay + 2.2 + i * 0.22).toFixed(2)}s;`
+          }, g);
+        }
+        // Top tip bud
+        el("ellipse", {
+          cx: tipX,
+          cy: tipY - 4,
+          rx: 4.5,
+          ry: 7,
+          fill: "url(#lavenderGrad)",
+          class: "floret",
+          style: `--delay:${(delay + 4.1).toFixed(2)}s;`
+        }, g);
+      }
+
+      // Build White & Gold Daisy
+      function addDaisy({ layer, baseX, baseY, tipX, tipY, scale = 1, delay = 1.0 }) {
+        const g = el("g", {
+          class: "plant-sway",
+          style: `--sway-x:${baseX}px; --sway-y:${baseY}px; --sway-dur:${(6.4 + Math.random() * 2.0).toFixed(1)}s; --sway-deg:1.8deg;`
+        }, layer);
+
+        const cx = (baseX + tipX) / 2;
+        const cy = (baseY + tipY) / 2 - 18;
+        addStem(g, { d: `M${baseX},${baseY} Q${cx},${cy} ${tipX},${tipY}`, width: 3.6, delay, dur: 3.1 });
+
+        const headWrap = el("g", { transform: `translate(${tipX}, ${tipY}) scale(${scale})` }, g);
+        const head = el("g", { class: "flower-head", style: `--head-delay:${(delay + 2.3).toFixed(2)}s;` }, headWrap);
+
+        const petals = 12;
+        for (let i = 0; i < petals; i++) {
+          const deg = (i * 360) / petals;
+          const wrap = el("g", { transform: `rotate(${deg})` }, head);
+          el("ellipse", {
+            cx: 0,
+            cy: -22,
+            rx: 6.2,
+            ry: 16.5,
+            fill: "#fcf7ee",
+            stroke: "rgba(218, 208, 192, 0.45)",
+            "stroke-width": 0.6,
+            class: "petal",
+            style: `--p-origin:50% 96%; --p-start-scale:0.1; --p-delay:${(delay + 2.5 + i * 0.08).toFixed(2)}s; --p-dur:1.9s;`
+          }, wrap);
+        }
+
+        // Golden disk center
+        el("circle", {
+          cx: 0,
+          cy: 0,
+          r: 10.5,
+          fill: "url(#daisyCenterGrad)",
+          class: "floret",
+          style: `--delay:${(delay + 2.9).toFixed(2)}s;`
+        }, head);
+      }
+
+      // Build Blush Poppy
+      function addPoppy({ layer, baseX, baseY, tipX, tipY, scale = 1, delay = 0.8 }) {
+        const g = el("g", {
+          class: "plant-sway",
+          style: `--sway-x:${baseX}px; --sway-y:${baseY}px; --sway-dur:${(6.9 + Math.random() * 1.8).toFixed(1)}s; --sway-deg:-2.0deg;`
+        }, layer);
+
+        addStem(g, { d: `M${baseX},${baseY} Q${(baseX + tipX) / 2 - 14},${(baseY + tipY) / 2} ${tipX},${tipY}`, width: 3.8, delay, dur: 3.2 });
+        const headWrap = el("g", { transform: `translate(${tipX}, ${tipY}) scale(${scale})` }, g);
+        const head = el("g", { class: "flower-head", style: `--head-delay:${(delay + 2.4).toFixed(2)}s;` }, headWrap);
+
+        const petals = [
+          { r: -48, del: 0.1 },
+          { r: 48, del: 0.15 },
+          { r: -16, del: 0.35 },
+          { r: 16, del: 0.4 }
+        ];
+        petals.forEach((p) => {
+          const wrap = el("g", { transform: `rotate(${p.r})` }, head);
+          el("path", {
+            d: "M0,2 C-24,-2 -34,-34 -16,-48 C-4,-54 4,-54 16,-48 C34,-34 24,-2 0,2 Z",
+            fill: "url(#poppyGrad)",
+            stroke: "rgba(255, 224, 232, 0.25)",
+            "stroke-width": 0.7,
+            class: "petal",
+            style: `--p-origin:50% 95%; --p-start-scale:0.18; --p-delay:${(delay + 2.5 + p.del).toFixed(2)}s; --p-dur:2.4s;`
+          }, wrap);
+        });
+
+        el("circle", {
+          cx: 0,
+          cy: -4,
+          r: 6.2,
+          fill: "#2c1620",
+          stroke: "#f5c46b",
+          "stroke-width": 1.6,
+          "stroke-dasharray": "2 2",
+          class: "floret",
+          style: `--delay:${(delay + 3.2).toFixed(2)}s;`
+        }, head);
+      }
+
+      // Build meadow grass blades across the entire foreground
+      function buildGrass() {
+        grassLayer.innerHTML = "";
+        for (let i = 0; i < 42; i++) {
+          const x = 18 + i * 23.5 + (Math.random() - 0.5) * 10;
+          const baseY = 474 + Math.sin(i * 0.6) * 6;
+          const h = 28 + Math.random() * 52;
+          const lean = (Math.random() - 0.5) * 32;
+          const d = `M${x - 4},${baseY + 8} Q${x + lean * 0.45},${baseY - h * 0.55} ${x + lean},${baseY - h} Q${x + lean * 0.55 + 4},${baseY - h * 0.45} ${x + 4},${baseY + 8} Z`;
+          el("path", {
+            d,
+            fill: "url(#grassGrad)",
+            opacity: (0.72 + Math.random() * 0.28).toFixed(2),
+            class: "grass-blade",
+            style: `--delay:${(0.1 + Math.random() * 2.2).toFixed(2)}s; --g-dur:${(1.8 + Math.random() * 1.4).toFixed(2)}s; --g-start:${((Math.random() - 0.5) * 18).toFixed(1)}deg;`
+          }, grassLayer);
+        }
+      }
+
+      function buildGarden() {
+        backLayer.innerHTML = "";
+        midLayer.innerHTML = "";
+        heroLayer.innerHTML = "";
+
+        // 1. Back layer: Lavender spires spanning the meadow
+        const lavenders = [
+          { baseX: 78, baseY: 468, height: 225, lean: -22, delay: 0.35 },
+          { baseX: 118, baseY: 464, height: 268, lean: -8, delay: 0.55 },
+          { baseX: 162, baseY: 460, height: 205, lean: 12, delay: 0.85 },
+          { baseX: 838, baseY: 462, height: 215, lean: -14, delay: 0.7 },
+          { baseX: 884, baseY: 464, height: 274, lean: 10, delay: 0.45 },
+          { baseX: 924, baseY: 470, height: 230, lean: 24, delay: 0.65 },
+          { baseX: 432, baseY: 454, height: 248, lean: -18, delay: 0.5 },
+          { baseX: 572, baseY: 454, height: 256, lean: 16, delay: 0.6 }
+        ];
+        lavenders.forEach((l) => addLavender({ layer: backLayer, ...l }));
+
+        // 2. Mid layer: Tulips, Poppies, and Daisies
+        addTulip({ layer: midLayer, baseX: 224, baseY: 470, tipX: 196, tipY: 232, grad: "url(#tulipGoldGrad)", delay: 0.55, scale: 0.96, tilt: -14 });
+        addTulip({ layer: midLayer, baseX: 774, baseY: 470, tipX: 804, tipY: 236, grad: "url(#tulipCoralGrad)", delay: 0.65, scale: 0.95, tilt: 14 });
+        addTulip({ layer: midLayer, baseX: 678, baseY: 466, tipX: 706, tipY: 288, grad: "url(#tulipGoldGrad)", delay: 1.05, scale: 0.8, tilt: 10 });
+
+        addPoppy({ layer: midLayer, baseX: 298, baseY: 470, tipX: 266, tipY: 292, scale: 0.88, delay: 0.95 });
+        addPoppy({ layer: midLayer, baseX: 718, baseY: 468, tipX: 744, tipY: 318, scale: 0.82, delay: 1.15 });
+
+        addDaisy({ layer: midLayer, baseX: 168, baseY: 472, tipX: 132, tipY: 344, scale: 0.78, delay: 1.3 });
+        addDaisy({ layer: midLayer, baseX: 332, baseY: 472, tipX: 306, tipY: 368, scale: 0.66, delay: 1.55 });
+        addDaisy({ layer: midLayer, baseX: 642, baseY: 470, tipX: 658, tipY: 362, scale: 0.7, delay: 1.45 });
+        addDaisy({ layer: midLayer, baseX: 842, baseY: 472, tipX: 874, tipY: 348, scale: 0.8, delay: 1.25 });
+
+        // 3. Hero foreground layer: Three lush crimson roses
+        const roses = [
+          {
+            baseX: 462, baseY: 474,
+            stemD: "M462,474 C446,400 412,340 384,268 C374,242 368,218 366,192",
+            stemWidth: 6.0, stemDelay: 0.55, stemDur: 3.9, swayDeg: -1.8,
+            leaves: [
+              { x: 428, y: 378, side: "left", scale: 0.88, angle: -18, delay: 2.2 },
+              { x: 404, y: 320, side: "right", scale: 0.7, angle: -10, delay: 2.8 }
+            ],
+            thorns: [
+              { d: "M440,412 L432,406 L438,418 Z", delay: 2.0 },
+              { d: "M392,292 L400,287 L395,299 Z", delay: 3.0 }
+            ],
+            head: { cx: 366, cy: 190, scale: 0.86, baseDelay: 4.05, tilt: -14 }
+          },
+          {
+            baseX: 538, baseY: 474,
+            stemD: "M538,474 C554,404 588,346 616,278 C628,250 634,224 638,198",
+            stemWidth: 6.0, stemDelay: 0.75, stemDur: 3.9, swayDeg: 1.9,
+            leaves: [
+              { x: 572, y: 384, side: "right", scale: 0.88, angle: 16, delay: 2.4 },
+              { x: 598, y: 324, side: "left", scale: 0.7, angle: 10, delay: 3.0 }
+            ],
+            thorns: [
+              { d: "M558,416 L566,410 L561,422 Z", delay: 2.2 },
+              { d: "M608,298 L600,293 L605,305 Z", delay: 3.2 }
+            ],
+            head: { cx: 638, cy: 196, scale: 0.84, baseDelay: 4.25, tilt: 14 }
+          },
+          {
+            baseX: 500, baseY: 474,
+            stemD: "M500,474 C494,404 516,326 506,246 C502,208 498,176 500,136",
+            stemWidth: 7.4, stemDelay: 0.15, stemDur: 4.1, swayDeg: 1.2,
+            leaves: [
+              { x: 500, y: 392, side: "left", scale: 1.04, angle: -8, delay: 1.8 },
+              { x: 504, y: 356, side: "right", scale: 1.04, angle: 8, delay: 2.15 },
+              { x: 508, y: 294, side: "left", scale: 0.86, angle: -14, delay: 2.8 },
+              { x: 506, y: 252, side: "right", scale: 0.84, angle: 14, delay: 3.1 }
+            ],
+            thorns: [
+              { d: "M499,426 L490,420 L497,432 Z", delay: 1.65 },
+              { d: "M508,322 L516,317 L510,328 Z", delay: 2.5 },
+              { d: "M501,218 L493,212 L499,224 Z", delay: 3.4 }
+            ],
+            head: { cx: 500, cy: 132, scale: 1.12, baseDelay: 3.8, tilt: 0 }
+          }
+        ];
+
+        roses.forEach((rose) => {
+          const g = el("g", {
+            class: "plant-sway",
+            style: `--sway-x:${rose.baseX}px; --sway-y:${rose.baseY}px; --sway-dur:7.8s; --sway-deg:${rose.swayDeg}deg;`
+          }, heroLayer);
+
+          addStem(g, { d: rose.stemD, width: rose.stemWidth, delay: rose.stemDelay, dur: rose.stemDur });
+          rose.thorns.forEach((t) => {
+            el("path", { d: t.d, fill: "#264f30", class: "thorn", style: `--delay:${t.delay}s;` }, g);
+          });
+          rose.leaves.forEach((leaf) => addRoseLeaf(g, leaf));
+          addRoseHead(g, rose.head);
+        });
+
+        buildGrass();
+      }
+
+      function getPhaseLabel(pct) {
+        if (pct === 0) return "Dormant meadow — ready to grow";
+        if (pct < 24) return "Sprouting grass & rising stems";
+        if (pct < 44) return "Unfurling foliage & lavender spikes";
+        if (pct < 62) return "Opening tulips, poppies & daisies";
+        if (pct < 84) return "Unfolding velvet rose petals";
+        if (pct < 100) return "Settling full garden bloom";
+        return "Full bloom — swaying under moonlight";
+      }
+
+      function updateProgressUI(progress) {
+        const clamped = Math.max(0, Math.min(1, progress));
+        const pct = Math.round(clamped * 100);
+        progressFill.style.width = `${pct}%`;
+        percentText.textContent = `${pct}%`;
+        progressBar.setAttribute("aria-valuenow", String(pct));
+        phaseText.textContent = getPhaseLabel(pct);
+      }
+
+      function stopLoop() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastFrameTime = null;
+      }
+
+      function tick(now) {
+        if (lastFrameTime === null) lastFrameTime = now;
+        const dt = now - lastFrameTime;
+        lastFrameTime = now;
+
+        elapsedMs += dt * currentSpeed;
+        const progress = elapsedMs / TOTAL_DURATION_MS;
+        updateProgressUI(progress);
+
+        if (progress >= 1) {
+          stopLoop();
+          animState = "complete";
+          stage.classList.remove("is-blooming");
+          stage.classList.add("is-complete");
+          bloomBtnLabel.textContent = "Re-bloom";
+          return;
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function startBloom() {
+        stopLoop();
+        elapsedMs = 0;
+        updateProgressUI(0);
+
+        stage.classList.remove("is-blooming", "is-complete");
+        void stage.offsetWidth;
+
+        animState = "blooming";
+        stage.classList.add("is-blooming");
+        bloomBtnLabel.textContent = "Replay Bloom";
+        resetBtn.disabled = false;
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function resetGarden() {
+        stopLoop();
+        elapsedMs = 0;
+        animState = "idle";
+        stage.classList.remove("is-blooming", "is-complete");
+        updateProgressUI(0);
+        bloomBtnLabel.textContent = "Grow Garden";
+        resetBtn.disabled = true;
+      }
+
+      function setSpeed(speed) {
+        currentSpeed = speed;
+        document.documentElement.style.setProperty("--speed", String(speed));
+        speedButtons.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(Number(btn.dataset.speed) === speed));
+        });
+      }
+
+      bloomBtn.addEventListener("click", startBloom);
+      resetBtn.addEventListener("click", resetGarden);
+      speedButtons.forEach((btn) => {
+        btn.addEventListener("click", () => setSpeed(Number(btn.dataset.speed)));
+      });
+
+      initSkyAndParticles();
+      buildGarden();
+      updateProgressUI(0);
+    })();
+  </script>
 </body>
 </html>
